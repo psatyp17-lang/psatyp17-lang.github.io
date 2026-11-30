@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive Statue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: taller abierto, juguetón pero con la seriedad del proyecto
+   IDEA: la mesa de trabajo de la estatua interactiva: figura blanca, pinturas y una palabra que provoca
+   PICTURE: la escultura en 3D, grande, lista para pintar
+   COLOUR and TYPE: paleta de la portada: verde azulado #2E4751, naranja #F18842 y blanco; Cinzel para la palabra, Montserrat para todo lo demás
+   LAYOUT: palabra arriba, escultura al centro, herramientas al lado (abajo en el celular) */
+:root{color-scheme:dark;--bg:#2E4751;--ink:#FFFFFF;--soft:#C9D5D8;--card:#365563;--line:#4A6874;--red:#F18842;--stage:#3B5B68}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
+h1{font:700 clamp(26px,4vw,40px)/1.05 Cinzel,Georgia,serif;letter-spacing:.04em;margin:0}
+.sub{margin:6px 0 0;color:var(--soft);max-width:56ch;font-size:15px}
+.word{background:var(--ink);color:var(--bg);border-radius:16px;padding:16px 20px 14px;display:grid;gap:6px;margin-bottom:18px}
+.word small{font-size:13px;opacity:.75}
+.word .w{font:700 clamp(34px,7vw,64px)/1 Cinzel,Georgia,serif;letter-spacing:.06em;color:#2E4751;text-transform:uppercase;text-wrap:balance;min-height:1em}
+.word .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{flex:1 1 160px;height:4px;background:color-mix(in srgb,var(--bg) 25%,transparent);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:#F18842;transform-origin:left;animation:shrink var(--dur,15s) linear forwards}
+@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.word .btn{border-color:var(--bg);color:var(--bg)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:min(72vh,680px);touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hint{position:absolute;left:12px;bottom:12px;right:12px;font-size:13px;color:var(--soft);pointer-events:none;text-align:center}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:15px}
+.tools{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:18px;align-content:start}
+.tools h2{font:600 13px Montserrat,sans-serif;margin:0 0 8px;color:var(--soft)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{font:600 14px Montserrat,sans-serif;min-height:44px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sw{aspect-ratio:1;border-radius:50%;border:2px solid var(--line);cursor:pointer;min-height:44px;position:relative}
+.sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+.lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{font:600 14px Montserrat,sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--red);border-color:var(--red);color:#2E4751}
+.btn:focus-visible,.sw:focus-visible,.seg button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:default}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;padding:16px;z-index:5}
+.modal.open{display:grid}
+.modal .box{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;max-width:520px;width:100%;display:grid;gap:12px}
+.modal img{width:100%;border-radius:10px;background:var(--stage)}
+.modal p{margin:0;font-size:14px;color:var(--soft)}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.stage{min-height:62vh}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Interactive Statue</h1>
+      <p class="sub">Una escultura en blanco, como las de la estatua interactiva. Lee la palabra, piensa qué te hace sentir y píntala sobre la figura.</p>
+    </div>
+  </header>
+
+  <section class="word" aria-live="polite">
+    <small>Reacciona a esta palabra</small>
+    <div class="w" id="word">División</div>
+    <div class="row">
+      <div class="bar" id="bar"><i></i></div>
+      <button class="btn" id="next" type="button">Otra palabra</button>
+      <button class="btn" id="pause" type="button" aria-pressed="false">Pausar</button>
+    </div>
+  </section>
+
+  <section class="main">
+    <div class="stage" id="stage">
+      <div class="loading" id="loading">Cargando la escultura…</div>
+      <div class="hint" id="hint">Arrastra sobre la figura para pintar. Cambia a «Girar» para verla desde otro lado.</div>
+    </div>
+
+    <aside class="tools">
+      <div>
+        <h2>Modo</h2>
+        <div class="seg" role="group" aria-label="Modo">
+          <button type="button" id="mPaint" aria-pressed="true">Pintar</button>
+          <button type="button" id="mTurn" aria-pressed="false">Girar</button>
+        </div>
+      </div>
+      <div>
+        <h2>Color</h2>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div>
+        <div class="lbl"><span>Tamaño del pincel</span><span id="sizeV"></span></div>
+        <input type="range" id="size" min="3" max="30" value="10" aria-label="Tamaño del pincel">
+        <div class="lbl"><span>Intensidad</span><span id="alphaV"></span></div>
+        <input type="range" id="alpha" min="10" max="100" value="70" aria-label="Intensidad">
+      </div>
+      <div class="btns">
+        <button class="btn" id="undo" type="button" disabled>Deshacer</button>
+        <button class="btn" id="reset" type="button">Empezar de nuevo</button>
+        <button class="btn primary" id="snap" type="button" style="grid-column:1/-1">Ver mi escultura</button>
+      </div>
+    </aside>
+  </section>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Tu escultura">
+  <div class="box">
+    <img id="shot" alt="Captura de la escultura pintada">
+    <p>Mantén presionada la imagen (o haz clic derecho) para guardarla.</p>
+    <button class="btn" id="close" type="button">Cerrar</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+{
+const MODEL_URL = '/_blob/4bd5a9ab66a3e1312e45a868d372ccb6';
+const WORDS = ['División','Corrupción','Esperanza','Voto','Miedo','Polarización','Libertad','Desconfianza','Paz','Justicia','Promesas','Noticias falsas','Juventud','Elecciones','Poder','Cambio','Protesta','Igualdad','Indiferencia','Democracia','Manipulación','Futuro','Violencia','Verdad','Redes sociales','Opinión','Algoritmo','Censura','Participación','Cansancio'];
+const COLORS = [['Rojo','#d7191c'],['Amarillo','#f2c014'],['Azul','#1f3fa8'],['Verde','#1f7a45'],['Morado','#6b2fa3'],['Naranja','#ec6a1f'],['Negro','#151515'],['Blanco (borrar)','#f4f1ea']];
+const BASE = new THREE.Color('#f4f1ea');
+
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+
+// ---------- words
+let order = [], wi = 0, timer = null, paused = false;
+const DUR = 15000;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function nextWord() {
+  if (wi >= order.length) { order = shuffle(WORDS.slice()); wi = 0; }
+  $('word').textContent = order[wi++];
+  const bar = $('bar'); bar.innerHTML = '<i></i>';
+  bar.firstChild.style.setProperty('--dur', DUR + 'ms');
+  bar.firstChild.style.animationPlayState = paused ? 'paused' : 'running';
+  clearTimeout(timer);
+  if (!paused) timer = setTimeout(nextWord, DUR);
+}
+$('next').addEventListener('click', nextWord);
+$('pause').addEventListener('click', () => {
+  paused = !paused;
+  $('pause').textContent = paused ? 'Seguir' : 'Pausar';
+  $('pause').setAttribute('aria-pressed', String(paused));
+  if (paused) { clearTimeout(timer); const i = $('bar').firstChild; if (i) i.style.animationPlayState = 'paused'; }
+  else nextWord();
+});
+order = shuffle(WORDS.slice()); nextWord();
+
+// ---------- swatches
+let brush = new THREE.Color(COLORS[0][1]);
+$('swatches').innerHTML = COLORS.map(([n, h], i) =>
+  `<button type="button" class="sw" style="background:${h}" aria-label="${n}" aria-pressed="${i === 0}" data-i="${i}"></button>`).join('');
+for (const b of $('swatches').querySelectorAll('.sw')) b.addEventListener('click', () => {
+  for (const o of $('swatches').querySelectorAll('.sw')) o.setAttribute('aria-pressed', 'false');
+  b.setAttribute('aria-pressed', 'true'); brush = new THREE.Color(COLORS[+b.dataset.i][1]);
+  setMode('paint');
+});
+const showVals = () => { $('sizeV').textContent = $('size').value; $('alphaV').textContent = $('alpha').value + ' %'; };
+$('size').addEventListener('input', showVals); $('alpha').addEventListener('input', showVals); showVals();
+
+// ---------- three
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 10);
+camera.position.set(0, 0.2, 0.68);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.15, 0); controls.enableDamping = true; controls.enablePan = false;
+controls.minDistance = 0.28; controls.maxDistance = 1.2; controls.enabled = false;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a948a, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(0.4, 0.8, 1); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 0.7); rim.position.set(-0.6, 0.5, -0.8); scene.add(rim);
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.28)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.001; scene.add(shadow);
+
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+
+let mesh = null, pos, nrm, col, undoStack = [];
+new GLTFLoader().load(MODEL_URL, gltf => {
+  gltf.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
+  const geo = mesh.geometry;
+  pos = geo.attributes.position; nrm = geo.attributes.normal;
+  col = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
+  for (let i = 0; i < pos.count; i++) col.setXYZ(i, BASE.r, BASE.g, BASE.b);
+  geo.setAttribute('color', col);
+  mesh.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+  geo.computeBoundsTree && geo.computeBoundsTree();
+  scene.add(gltf.scene); $('loading').remove();
+}, undefined, () => { $('loading').textContent = 'No se pudo cargar la escultura. Recarga la página.'; });
+
+// ---------- painting
+const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+let mode = 'paint', painting = false, last = null;
+function setMode(m) {
+  mode = m; controls.enabled = m === 'turn';
+  $('mPaint').setAttribute('aria-pressed', String(m === 'paint')); $('mTurn').setAttribute('aria-pressed', String(m === 'turn'));
+  renderer.domElement.style.cursor = m === 'paint' ? 'crosshair' : 'grab';
+  $('hint').textContent = m === 'paint' ? 'Arrastra sobre la figura para pintar.' : 'Arrastra para girar la escultura; usa la rueda o dos dedos para acercarte.';
+}
+$('mPaint').addEventListener('click', () => setMode('paint'));
+$('mTurn').addEventListener('click', () => setMode('turn'));
+setMode('paint');
+
+const p = new THREE.Vector3(), fn = new THREE.Vector3();
+function paintAt(x, y) {
+  if (!mesh) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObject(mesh, false)[0];
+  if (!hit) return;
+  p.copy(hit.point); mesh.worldToLocal(p);
+  fn.copy(hit.face.normal);
+  const rad = $('size').value / 1000, r2 = rad * rad, a0 = $('alpha').value / 100 * 0.6;
+  const P = pos.array, N = nrm.array, C = col.array;
+  for (let i = 0, n = pos.count; i < n; i++) {
+    const dx = P[3 * i] - p.x, dy = P[3 * i + 1] - p.y, dz = P[3 * i + 2] - p.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > r2) continue;
+    if (N[3 * i] * fn.x + N[3 * i + 1] * fn.y + N[3 * i + 2] * fn.z < 0.15) continue;
+    const a = a0 * Math.pow(1 - Math.sqrt(d2) / rad, 0.6);
+    C[3 * i] += (brush.r - C[3 * i]) * a; C[3 * i + 1] += (brush.g - C[3 * i + 1]) * a; C[3 * i + 2] += (brush.b - C[3 * i + 2]) * a;
+  }
+  col.needsUpdate = true;
+}
+function stroke(x, y) {
+  if (last) {
+    const dx = x - last[0], dy = y - last[1], steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5));
+    for (let s = 1; s <= steps; s++) paintAt(last[0] + dx * s / steps, last[1] + dy * s / steps);
+  } else paintAt(x, y);
+  last = [x, y];
+}
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'paint' || !mesh) return;
+  painting = true; last = null; cv.setPointerCapture(e.pointerId);
+  undoStack.push(col.array.slice()); if (undoStack.length > 20) undoStack.shift(); $('undo').disabled = false;
+  stroke(e.clientX, e.clientY);
+});
+cv.addEventListener('pointermove', e => { if (painting) stroke(e.clientX, e.clientY); });
+const end = () => { painting = false; last = null; };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+
+$('undo').addEventListener('click', () => {
+  if (!undoStack.length) return;
+  col.array.set(undoStack.pop()); col.needsUpdate = true; $('undo').disabled = !undoStack.length;
+});
+$('reset').addEventListener('click', () => {
+  if (!col) return;
+  undoStack.push(col.array.slice()); $('undo').disabled = false;
+  for (let i = 0; i < pos.count; i++) col.setXYZ(i, BASE.r, BASE.g, BASE.b);
+  col.needsUpdate = true;
+});
+$('snap').addEventListener('click', () => {
+  renderer.render(scene, camera);
+  $('shot').src = renderer.domElement.toDataURL('image/png');
+  $('modal').classList.add('open'); $('close').focus();
+});
+$('close').addEventListener('click', () => $('modal').classList.remove('open'));
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) $('modal').classList.remove('open'); });
+addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').classList.remove('open'); });
+
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+</script>
+</body>
+</html>
