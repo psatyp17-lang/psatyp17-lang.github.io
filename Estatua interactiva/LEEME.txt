@@ -1,0 +1,30 @@
+PINTA LA POLÍTICA
+=================
+
+Contenido de la carpeta:
+- index.html          -> la página (HTML, CSS y JavaScript en un solo archivo)
+- estatua_blanca.glb  -> el modelo 3D de la escultura en blanco
+
+CÓMO ABRIRLA EN VISUAL STUDIO CODE
+1. Abre VS Code y ve a Archivo > Abrir carpeta... y elige esta carpeta.
+2. Instala la extensión "Live Server" (de Ritwick Dey) desde el panel de Extensiones.
+3. Clic derecho sobre index.html > "Open with Live Server".
+4. Se abre en el navegador (normalmente en http://127.0.0.1:5500).
+
+IMPORTANTE
+- No abras index.html con doble clic: el navegador bloquea la carga del
+  modelo 3D desde el disco. Necesita un servidor local como Live Server.
+- Necesita internet, porque carga three.js y las fuentes desde la web.
+
+PARA PROBARLA EN EL CELULAR
+- Con el celular en la misma red Wi-Fi, abre la dirección de Live Server
+  cambiando 127.0.0.1 por la IP de tu computador (por ejemplo http://192.168.1.10:5500).
+
+PARA PUBLICARLA CON UN QR
+- Arrastra la carpeta completa a https://app.netlify.com/drop
+- Te da una dirección web; con esa dirección generas el QR.
+
+QUÉ SE PUEDE CAMBIAR FÁCIL (dentro de index.html)
+- Las palabras: busca  const WORDS = [ ... ]
+- Los colores: busca   const COLORS = [ ... ]
+- El tiempo entre palabras: busca  const DUR = 15000  (milisegundos)
